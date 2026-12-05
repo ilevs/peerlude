@@ -27,15 +27,15 @@ player.attach(v).then(() => player.load(new URLSearchParams(location.search).get
   .catch((e) => { window.failure = "load failed " + e.code + " " + JSON.stringify(e.data).slice(0, 300); });
 </script>`;
 
-// The end of the newest segment in stream time: the segments are numbered from the stream's start and as long as
-// their EXTINF says, so the edge is about the first number times their mean length plus the ones listed.
-async function liveEdge(url) {
+// How far behind the newest segment the picture is: the segments between the last one fetched and the newest one
+// in the playlist, plus what the player holds ahead of the picture, each segment as long as their mean EXTINF.
+async function liveDelay(url, fetched, ahead) {
   const text = await fetch(url).then((r) => r.text()).catch(() => "");
   const first = Number((text.match(/#EXT-X-MEDIA-SEQUENCE:(\d+)/) || [])[1] || 0);
   const lengths = [...text.matchAll(/#EXTINF:([\d.]+)/g)].map((m) => Number(m[1]));
-  if (!lengths.length) return 0;
-  const sum = lengths.reduce((a, b) => a + b);
-  return first * (sum / lengths.length) + sum;
+  if (!lengths.length || fetched < 0) return -1;
+  const newest = first + lengths.length - 1;
+  return (newest - fetched) * (lengths.reduce((a, b) => a + b) / lengths.length) + ahead;
 }
 
 const server = http.createServer((req, res) => {
@@ -59,14 +59,20 @@ server.listen(0, "127.0.0.1", async () => {
     const delay = Number(process.argv[3] || 0);
     const suffix = delay ? "_far" : "";
     const lags = [];
+    let fetched = -1; // the newest segment the player asked for
+    tab.on("request", (r) => {
+      const n = Number((r.url().match(/-(\d+)\.ts$/) || [])[1]);
+      if (n >= 0) fetched = Math.max(fetched, n);
+    });
     await tab.goto(`http://127.0.0.1:${server.address().port}/?src=${encodeURIComponent(process.argv[2])}&delay=${delay}`);
     for (let i = 0; i < 600; i++) {
       const s = await tab.evaluate(() => ({
         failure, t: v.currentTime, w: v.videoWidth, h: v.videoHeight,
+        ahead: v.buffered.length ? v.buffered.end(v.buffered.length - 1) - v.currentTime : 0,
       }));
-      // Shaka's seek range ends at the edge minus its own delay; the playlist tells where the stream really is.
-      const edge = await liveEdge(process.argv[2]);
-      if (first && edge > s.t) lags.push(edge - s.t);
+      // Shaka's seek range ends at the edge minus its own delay; the segments fetched tell where it really is.
+      const lag = await liveDelay(process.argv[2], fetched, s.ahead);
+      if (first && lag >= 0) lags.push(lag);
       if (s.failure) { console.log("Cast receiver: " + s.failure); break; }
       if (!first && s.w > 0 && s.t > 0) first = { at: Date.now(), t: s.t };
       if (first && last) {
