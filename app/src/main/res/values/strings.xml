@@ -118,6 +118,7 @@
   <string name="cast_not_fetched">the TV did not ask this phone for the track at %1$s. Are the phone and the TV on the same Wi-Fi, not a guest network?</string>
   <string name="cast_not_playing">the TV took %1$d KB of the track but does not play it (%2$s)</string>
   <string name="cast_close">Close</string>
+  <string name="crash_title">Peerlude closed with an error last time. A photo of this text helps fix it</string>
   <string name="tv_no_answer">Peerlude on %1$s does not answer. Is it open on the TV?</string>
   <string name="tv_voice_delay">%1$d ms</string>
   <string name="tv_mic_on">Sing into the phone</string>

@@ -148,6 +148,12 @@ class Karaoke(
                         e
                     } catch (e: IllegalStateException) {
                         e
+                    } catch (e: UnsatisfiedLinkError) {
+                        // ONNX Runtime's native library did not load on this device: a message, not a crash.
+                        e
+                    } catch (e: OutOfMemoryError) {
+                        // Two Spleeter models did not fit a TV's small heap.
+                        e
                     }
                 }
             when {

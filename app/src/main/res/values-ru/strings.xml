@@ -113,6 +113,7 @@
   <string name="cast_not_fetched">телевизор не запросил трек у телефона по адресу %1$s. Телефон и телевизор в одной сети Wi-Fi, не в гостевой?</string>
   <string name="cast_not_playing">телевизор взял %1$d КБ трека, но не играет его (%2$s)</string>
   <string name="cast_close">Закрыть</string>
+  <string name="crash_title">В прошлый раз Peerlude закрылся с ошибкой. Фото этого текста поможет её исправить</string>
   <string name="tv_no_answer">Peerlude на %1$s не отвечает. Он открыт на ТВ?</string>
   <string name="tv_voice_delay">%1$d мс</string>
   <string name="tv_mic_on">Петь в телефон</string>

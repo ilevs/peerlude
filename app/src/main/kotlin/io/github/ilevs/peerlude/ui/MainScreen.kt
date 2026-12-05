@@ -1,5 +1,6 @@
 package io.github.ilevs.peerlude.ui
 
+import android.app.Application
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -9,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -20,23 +24,27 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import io.github.ilevs.peerlude.AppGraph
 import io.github.ilevs.peerlude.R
 import io.github.ilevs.peerlude.catalog.Album
+import io.github.ilevs.peerlude.crashFile
 
 private val RAIL_WIDTH = 80.dp
 
@@ -77,6 +85,7 @@ fun MainScreen(
     // On launch and on each like: the recommendations follow the likes.
     LaunchedEffect(liked) { graph.recs.refresh(liked) }
     val screen = modifier.background(MaterialTheme.colorScheme.background).then(if (isTv()) TvMargins else Modifier)
+    LastCrash()
     // A phone singing through this TV takes the screen for its lyrics.
     val singing =
         graph.tvReceiver
@@ -287,4 +296,28 @@ private fun TabContent(
             VibeScreen(graph.vibe, graph.stream, modifier = modifier)
         }
     }
+}
+
+/** The last crash's trace, once, so a photo of it can tell what to fix. */
+@Composable
+private fun LastCrash() {
+    val app = LocalContext.current.applicationContext as Application
+    var trace by remember { mutableStateOf(crashFile(app).takeIf { it.exists() }?.readText()) }
+    val shown = trace ?: return
+    val close = {
+        crashFile(app).delete()
+        trace = null
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.cast_close)) } },
+        title = { Text(stringResource(R.string.crash_title)) },
+        text = {
+            Text(
+                shown,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+    )
 }

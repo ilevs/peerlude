@@ -190,6 +190,27 @@ echo "Seek by remote: ${before}s to ${after}s"
 adb exec-out screencap -p > screen-tv-seek.png
 echo "::endgroup::"
 
+echo "::group::Karaoke on the 32-bit TV"
+# The owner's Haier (32-bit) closed the app on the karaoke button: Spleeter through ONNX Runtime's 32-bit library.
+dpad "Karaoke" DOWN 4 || dpad "Karaoke" RIGHT 4 || fail "The karaoke button cannot be reached by remote"
+karaoke_pressed=$(date +%s)
+key CENTER
+for _ in $(seq 240); do
+  sleep 1
+  adb shell pidof "$package" > /dev/null || fail "The app closed after the karaoke button"
+  adb logcat -d -s peerlude | grep -q "karaoke: sound .* after the switch" && break
+  screen | grep -o 'text="Karaoke did not start[^"]*"' && fail "Karaoke failed on the TV"
+done
+adb logcat -d -s peerlude | grep "karaoke" | tail -6
+adb logcat -d -s peerlude | grep -q "karaoke: sound .* after the switch" || fail "Karaoke gave no sound on the TV in 4 minutes"
+metric tv_karaoke_tap_to_sound_s "$karaoke_pressed"
+echo "METRIC tv_karaoke_rtf=$(adb logcat -d -s peerlude | grep -oE 'karaoke chunk: .* rtf [0-9.]+' | grep -oE '[0-9.]+$' |
+  sort -n | awk '{ a[NR] = $1 } END { if (NR) print a[int((NR + 1) / 2)]; else print "none" }')" |
+  tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+dpad "Original" DOWN 2 || fail "No button to turn karaoke off"
+key CENTER
+echo "::endgroup::"
+
 echo "::group::Settings with the remote"
 # Back collapses the full player to the album, under which are the tabs.
 key BACK
