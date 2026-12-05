@@ -127,14 +127,14 @@ fun SettingsScreen(
 fun SoulseekLoginScreen(
     store: SettingsStore,
     loginSoulseek: suspend (UserSettings) -> String?,
-    onDone: () -> Unit,
+    onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var settings by remember { mutableStateOf(store.load()) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    BackHandler(onBack = onDone)
+    BackHandler(onBack = onFinish)
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -147,7 +147,7 @@ fun SoulseekLoginScreen(
             error = null
         })
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = onDone) { Text(stringResource(R.string.poll_skip)) }
+            TextButton(onClick = onFinish) { Text(stringResource(R.string.poll_skip)) }
             Button(
                 onClick = {
                     store.save(settings)
@@ -155,7 +155,7 @@ fun SoulseekLoginScreen(
                     scope.launch {
                         error = loginSoulseek(settings)
                         busy = false
-                        if (error == null) onDone()
+                        if (error == null) onFinish()
                     }
                 },
                 enabled = !busy && settings.soulseekLogin.isNotBlank(),

@@ -84,7 +84,11 @@ fun MainScreen(
         ArtistPollScreen(
             graph.recs,
             onFinish = {
-                askSoulseek = graph.settings.load().soulseekLogin.isBlank()
+                askSoulseek =
+                    graph.settings
+                        .load()
+                        .soulseekLogin
+                        .isBlank()
                 graph.recs.finishPoll(liked)
             },
             modifier = screen.safeDrawingPadding(),
@@ -92,8 +96,8 @@ fun MainScreen(
     } else if (askSoulseek) {
         SoulseekLoginScreen(
             graph.settings,
-            graph::loginSoulseek,
-            onDone = { askSoulseek = false },
+            graph.loginSoulseek,
+            onFinish = { askSoulseek = false },
             modifier = screen.safeDrawingPadding(),
         )
     } else {
@@ -223,7 +227,7 @@ private fun ScreenContent(
             store = graph.settings,
             catalog = graph.catalog,
             onSave = { graph.engine.setSeeding(it.seeding) },
-            loginSoulseek = graph::loginSoulseek,
+            loginSoulseek = graph.loginSoulseek,
             cacheBytes = graph::cacheBytes,
             clearCache = graph::clearCache,
             onDebug = { onScreen(Screen.Debug) },
