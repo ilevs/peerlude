@@ -27,6 +27,17 @@ player.attach(v).then(() => player.load(new URLSearchParams(location.search).get
   .catch((e) => { window.failure = "load failed " + e.code + " " + JSON.stringify(e.data).slice(0, 300); });
 </script>`;
 
+// The end of the newest segment in stream time: the segments are numbered from the stream's start and as long as
+// their EXTINF says, so the edge is about the first number times their mean length plus the ones listed.
+async function liveEdge(url) {
+  const text = await fetch(url).then((r) => r.text()).catch(() => "");
+  const first = Number((text.match(/#EXT-X-MEDIA-SEQUENCE:(\d+)/) || [])[1] || 0);
+  const lengths = [...text.matchAll(/#EXTINF:([\d.]+)/g)].map((m) => Number(m[1]));
+  if (!lengths.length) return 0;
+  const sum = lengths.reduce((a, b) => a + b);
+  return first * (sum / lengths.length) + sum;
+}
+
 const server = http.createServer((req, res) => {
   const file = files[req.url];
   if (file) return res.end(fs.readFileSync(file));
@@ -51,9 +62,11 @@ server.listen(0, "127.0.0.1", async () => {
     await tab.goto(`http://127.0.0.1:${server.address().port}/?src=${encodeURIComponent(process.argv[2])}&delay=${delay}`);
     for (let i = 0; i < 600; i++) {
       const s = await tab.evaluate(() => ({
-        failure, t: v.currentTime, w: v.videoWidth, h: v.videoHeight, edge: player.seekRange().end,
+        failure, t: v.currentTime, w: v.videoWidth, h: v.videoHeight,
       }));
-      if (first && s.edge > s.t) lags.push(s.edge - s.t);
+      // Shaka's seek range ends at the edge minus its own delay; the playlist tells where the stream really is.
+      const edge = await liveEdge(process.argv[2]);
+      if (first && edge > s.t) lags.push(edge - s.t);
       if (s.failure) { console.log("Cast receiver: " + s.failure); break; }
       if (!first && s.w > 0 && s.t > 0) first = { at: Date.now(), t: s.t };
       if (first && last) {
