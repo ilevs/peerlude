@@ -248,6 +248,9 @@ done || fail "The poll's search does not find Pink Floyd"
 metric poll_search_to_artist_s "$typed"
 python3 "$here/tap.py" "Готово (1)" || fail "Picking Pink Floyd did not count on the done button"
 done_at=$(date +%s)
+# Then the first launch asks for a Soulseek login: skipped here, entered in the Soulseek step below.
+await_text "Вход в Soulseek" 10 || fail "No Soulseek login after the taste poll"
+python3 "$here/tap.py" "Пропустить" || fail "No skip button on the Soulseek login"
 # The app opens on "Мой вайб"; the recommendations are on the search tab.
 for _ in $(seq 10); do python3 "$here/tap.py" "Поиск" > /dev/null && break; sleep 1; done || fail "No search tab after the poll"
 await_text "Для вас" 30 || fail "No recommendations for the picked artist"
@@ -1550,12 +1553,33 @@ adb logcat -c
 adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1
 sleep 10
 python3 "$here/tap.py" "Пропустить" || fail "No skip button on the taste poll after clearing the data"
-python3 "$here/tap.py" "Библиотека" > /dev/null; python3 "$here/tap.py" "Настройки" || fail "No settings button on the library tab"
+# The first launch's Soulseek login: a new name registers on its first login, and the app logs in at once.
+await_text "Вход в Soulseek" 10 || fail "No Soulseek login after the taste poll"
 type_into "Логин" "$user"
 type_into "Пароль" "${SOULSEEK_PASSWORD:-peerlude-ci-not-secret}"
+python3 "$here/tap.py" "Войти" || fail "No log in button on the Soulseek login"
+await_text "Мой вайб" 40 || { adb logcat -d -s peerlude:I | grep "soulseek " | tail -3; fail "The Soulseek login did not lead to the app"; }
+adb logcat -d -s peerlude:I | grep "soulseek " | tail -3
+# A careless user: a password changed in the settings applies at the save, without a restart. A wrong one says so
+# at once; put right, the login works again.
+python3 "$here/tap.py" "Библиотека" > /dev/null; python3 "$here/tap.py" "Настройки" || fail "No settings button on the library tab"
+# The tap may put the cursor anywhere in the field: to its end first.
+tap_scrolling "Пароль" || fail "No password field"
+adb shell input keyevent 123
+adb shell input text "x"
+adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4
 type_into "Адрес" "127.0.0.1"
 type_into "Порт" "9"
 tap_scrolling "Сохранить" || fail "No save button"
+await_text "Soulseek: неверный пароль" 30 || fail "A wrong Soulseek password in the settings did not say so at the save"
+tap_scrolling "Пароль" || fail "No password field"
+adb shell input keyevent 123 67
+adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4
+adb logcat -c
+tap_scrolling "Сохранить" || fail "No save button"
+await_text "Soulseek: вход выполнен" 30 || fail "The Soulseek password put right in the settings did not log in"
+ready_ms="$(adb logcat -d -s peerlude:I | grep -oE 'soulseek ready in [0-9]+ ms' | tail -1 | grep -oE '[0-9]+')"
+echo "METRIC save_to_soulseek_ready_ms=$ready_ms" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 python3 "$here/tap.py" "Поиск" || fail "No search tab"
 python3 "$here/tap.py" "Строка поиска" || fail "No search field"
 adb shell input text "Pink%sFloyd%sThe%sDark%sSide%sof%sthe%sMoon"

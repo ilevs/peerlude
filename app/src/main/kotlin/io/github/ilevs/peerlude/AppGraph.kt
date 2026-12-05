@@ -92,9 +92,11 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.IOException
 import java.net.Inet6Address
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import java.util.logging.Logger
 
 // Start playing after half a second of audio; keep up to two minutes decoded ahead,
 // the file is on disk anyway. Tune with the startup numbers from the stream screen.
@@ -110,6 +112,7 @@ private val ipv4First =
     }
 private val CATALOG_HOSTS = listOf("musicbrainz.org", "itunes.apple.com", "api.deezer.com", "api.discogs.com")
 private const val MAX_BUFFER_MS = 120_000
+private val log = Logger.getLogger("peerlude")
 private const val START_BUFFER_MS = 500
 private const val REBUFFER_MS = 1_000
 
@@ -370,6 +373,27 @@ class AppGraph(
         val found = withContext(io) { runCatching { lyrics.find(artist, title, player.duration) }.getOrNull() }
         return artist to found?.takeIf { it.synced }?.lines
     }
+
+    /**
+     * Logs in to Soulseek with [user]'s login at once, not at the next search, so a changed account works without a
+     * restart; null when logged in (or no login, then logged out), else why not, in the user's words.
+     */
+    suspend fun loginSoulseek(user: UserSettings): String? =
+        withContext(io) {
+            val started = System.currentTimeMillis()
+            if (user.soulseekLogin.isBlank()) {
+                soulseek.disconnect()
+                return@withContext null
+            }
+            try {
+                soulseek.connect(user.soulseekLogin.trim(), user.soulseekPassword, user.seeding)
+                log.info { "soulseek ready in ${System.currentTimeMillis() - started} ms" }
+                null
+            } catch (e: IOException) {
+                log.info { "soulseek login failed in ${System.currentTimeMillis() - started} ms: ${e.message}" }
+                e.message
+            }
+        }
 
     /** Bytes of downloaded audio on the device, torrents and Soulseek. */
     suspend fun cacheBytes(): Long =

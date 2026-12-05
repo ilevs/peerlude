@@ -89,17 +89,28 @@ class SoulseekEngine(
     /** Users who refused or kept us waiting in a race of this run: the next ranking puts them last. */
     val failedUsers: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Logs in when the session is gone, e.g. after the phone changed networks. */
+    // The login and password of the live session; null before the first login and after a refused one.
+    private var account: Pair<String, String>? = null
+
+    /**
+     * Logs in when the session is gone, e.g. after the phone changed networks, or when the login or password changed
+     * in the settings. A [share] change alone waits for the next login: it would cut a track on its way.
+     */
     @Synchronized
     fun connect(
         login: String,
         password: String,
         share: Boolean,
     ) {
-        if (api().isOnline()) return
+        val wanted = login to password
+        if (wanted == account && api().isOnline()) return
+        // The old account's session still holds the listen port the new one needs.
+        if (wanted != account) api().disconnect()
+        account = null
         // Sharing what we downloaded keeps us off the ban lists of users who refuse leechers.
         val error = api().login(login, password, if (share) dir.path else "", LISTEN_PORT)
         if (error != null) throw IOException(loginError(error))
+        account = wanted
         downloads.clear()
     }
 
@@ -107,6 +118,7 @@ class SoulseekEngine(
     @Synchronized
     fun disconnect() {
         api().disconnect()
+        account = null
         downloads.clear()
     }
 

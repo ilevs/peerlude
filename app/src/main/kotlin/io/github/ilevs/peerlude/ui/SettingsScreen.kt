@@ -1,6 +1,7 @@
 package io.github.ilevs.peerlude.ui
 
 import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ fun SettingsScreen(
     store: SettingsStore,
     catalog: CatalogController,
     onSave: (UserSettings) -> Unit,
+    loginSoulseek: suspend (UserSettings) -> String?,
     cacheBytes: suspend () -> Long,
     clearCache: suspend () -> Unit,
     onDebug: () -> Unit,
@@ -66,9 +69,19 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var settings by remember { mutableStateOf(store.load()) }
-    val save = {
+    // The answer of the Soulseek login that the save starts, shown under the save button.
+    var soulseek by remember { mutableStateOf<String?>(null) }
+    val connected = stringResource(R.string.soulseek_connected)
+    val loggingIn = stringResource(R.string.soulseek_logging_in)
+    val scope = rememberCoroutineScope()
+    val save: () -> Unit = {
         store.save(settings)
         onSave(settings)
+        val saved = settings
+        scope.launch {
+            soulseek = loggingIn.takeIf { saved.soulseekLogin.isNotBlank() }
+            soulseek = loginSoulseek(saved) ?: connected.takeIf { saved.soulseekLogin.isNotBlank() }
+        }
     }
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -99,9 +112,56 @@ fun SettingsScreen(
         })
         Text(stringResource(R.string.cache_limit_hint), style = MaterialTheme.typography.bodySmall)
         Button(onClick = save) { Text(stringResource(R.string.save)) }
+        soulseek?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         LibrarySync(catalog)
         // Opening a magnet by hand and the torrent's peers and trackers: for checking, not for listening.
         OutlinedButton(onClick = onDebug) { Text(stringResource(R.string.tab_debug)) }
+    }
+}
+
+/**
+ * The first launch's Soulseek login, after the taste poll: the one source with an account, which the app creates at
+ * the first login. Skipped or not, the settings keep the login for later.
+ */
+@Composable
+fun SoulseekLoginScreen(
+    store: SettingsStore,
+    loginSoulseek: suspend (UserSettings) -> String?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var settings by remember { mutableStateOf(store.load()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    BackHandler(onBack = onDone)
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.soulseek_ask_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.soulseek_hint), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.soulseek_ask_hint), style = MaterialTheme.typography.bodyMedium)
+        Credentials(settings.soulseekLogin, settings.soulseekPassword, onChange = { login, password ->
+            settings = settings.copy(soulseekLogin = login, soulseekPassword = password)
+            error = null
+        })
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(onClick = onDone) { Text(stringResource(R.string.poll_skip)) }
+            Button(
+                onClick = {
+                    store.save(settings)
+                    busy = true
+                    scope.launch {
+                        error = loginSoulseek(settings)
+                        busy = false
+                        if (error == null) onDone()
+                    }
+                },
+                enabled = !busy && settings.soulseekLogin.isNotBlank(),
+            ) { Text(stringResource(if (busy) R.string.soulseek_logging_in else R.string.soulseek_log_in)) }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
