@@ -43,6 +43,7 @@ import io.github.ilevs.peerlude.engine.SoulseekStalledException
 import io.github.ilevs.peerlude.engine.TorrentEngine
 import io.github.ilevs.peerlude.engine.cachedHashes
 import io.github.ilevs.peerlude.engine.downloadedBytes
+import io.github.ilevs.peerlude.engine.login
 import io.github.ilevs.peerlude.engine.parseSoulseekUri
 import io.github.ilevs.peerlude.engine.parseTorrentUri
 import io.github.ilevs.peerlude.engine.toUri

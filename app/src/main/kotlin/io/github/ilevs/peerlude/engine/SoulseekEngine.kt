@@ -116,30 +116,6 @@ class SoulseekEngine(
         downloads.clear()
     }
 
-    /**
-     * Logs in at once, not at the next search, so a login changed in the settings works without a restart; a blank
-     * [login] logs out. Null when that worked, else why not, in the user's words.
-     */
-    fun login(
-        login: String,
-        password: String,
-        share: Boolean,
-    ): String? {
-        if (login.isBlank()) {
-            disconnect()
-            return null
-        }
-        val started = System.currentTimeMillis()
-        return try {
-            connect(login, password, share)
-            log.info { "soulseek ready in ${System.currentTimeMillis() - started} ms" }
-            null
-        } catch (e: IOException) {
-            log.info { "soulseek login failed in ${System.currentTimeMillis() - started} ms: ${e.message}" }
-            e.message
-        }
-    }
-
     /** Logs out and stops the client's threads. */
     @Synchronized
     fun disconnect() {
@@ -304,3 +280,27 @@ internal fun SoulseekEngine.awaitBytes(
 class SoulseekStalledException(
     message: String,
 ) : IOException(message)
+
+/**
+ * Logs in at once, not at the next search, so a login changed in the settings works without a restart; a blank
+ * [login] logs out. Null when that worked, else why not, in the user's words.
+ */
+fun SoulseekEngine.login(
+    login: String,
+    password: String,
+    share: Boolean,
+): String? {
+    if (login.isBlank()) {
+        disconnect()
+        return null
+    }
+    val started = System.currentTimeMillis()
+    return try {
+        connect(login, password, share)
+        log.info { "soulseek ready in ${System.currentTimeMillis() - started} ms" }
+        null
+    } catch (e: IOException) {
+        log.info { "soulseek login failed in ${System.currentTimeMillis() - started} ms: ${e.message}" }
+        e.message
+    }
+}
