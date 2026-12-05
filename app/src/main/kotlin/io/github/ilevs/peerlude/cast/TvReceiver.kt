@@ -13,6 +13,9 @@ private const val RECEIVE_TIMEOUT_MS = 500
 private const val GONE_NS = 3_000_000_000L
 private const val ECHO_EVERY = 20
 
+// Up to this many packets lost in a row are filled with silence; a longer gap is a restart of the stream.
+private const val MAX_FILLED = 20
+
 // The queue the TV keeps against Wi-Fi jitter: grows by a step on each gap, shrinks slowly while none comes.
 private const val START_TARGET_MS = 30
 private const val MIN_TARGET_MS = 10
@@ -76,6 +79,8 @@ class TvReceiver(
     private var calmSince = 0L
     private var heardAt = 0L
     private var dropped = 0
+    private var lastSeq = -1
+    private var silence = ByteArray(0)
 
     /** Opens the receiver on any free port, which it returns for the announcement. */
     fun start(): Int {
@@ -135,9 +140,18 @@ class TvReceiver(
         if (mutableShow.value == null) return null
         heardAt = System.nanoTime()
         val out = speakerOf(audio)
-        val buffered = out.bufferedMs()
-        // Fallen behind (a burst after a Wi-Fi stall): this packet goes, so the voice stays near live.
-        if (isPlaying && buffered > targetMs + packetMs(audio)) {
+        // Numbers far back: the phone started its stream again.
+        if (audio.seq + MAX_FILLED < lastSeq) lastSeq = audio.seq - 1
+        // Lost packets become silence of their length: a loss is no jitter, so it must not grow the queue.
+        val lost = audio.seq - lastSeq - 1
+        if (isPlaying && lost in 1..MAX_FILLED) {
+            if (silence.size < audio.length) silence = ByteArray(audio.length)
+            repeat(lost) { out.write(silence, 0, audio.length) }
+        }
+        val isLate = audio.seq <= lastSeq
+        lastSeq = maxOf(lastSeq, audio.seq)
+        // Fallen behind (a burst after a Wi-Fi stall) or overtaken by a later packet: this one goes.
+        if (isLate || isPlaying && out.bufferedMs() > targetMs + packetMs(audio)) {
             dropped++
         } else {
             out.write(audio.pcm, audio.offset, audio.length)
@@ -173,6 +187,7 @@ class TvReceiver(
         speaker?.release()
         isPlaying = false
         underruns = 0
+        lastSeq = audio.seq - 1
         format = wanted
         return speakerFor(audio.sampleRate, audio.channels).also { speaker = it }
     }
@@ -186,6 +201,7 @@ class TvReceiver(
         speaker = null
         format = 0 to 0
         isPlaying = false
+        lastSeq = -1
     }
 }
 

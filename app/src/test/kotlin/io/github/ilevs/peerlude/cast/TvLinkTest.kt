@@ -183,6 +183,10 @@ class TvLinkTest {
         // Every tenth packet lost, then the Wi-Fi stalls for 300 ms and lets the backlog through at once.
         wifi.dropEvery = 10
         play(1_000)
+        // Lost packets are filled with silence: they must not grow the TV's queue as jitter does.
+        val lossy = checkNotNull(sender.delay.value) { "no delay measured with losses" }
+        println("METRIC tv_link_with_losses_ms=${lossy.total}")
+        assertTrue("10 % lost packets put the TV ${lossy.total} ms behind", lossy.total < 120)
         wifi.isStalled = true
         play(300)
         wifi.isStalled = false
