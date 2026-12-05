@@ -77,8 +77,16 @@ fun MainScreen(
     // On launch and on each like: the recommendations follow the likes.
     LaunchedEffect(liked) { graph.recs.refresh(liked) }
     val screen = modifier.background(MaterialTheme.colorScheme.background).then(if (isTv()) TvMargins else Modifier)
+    // A phone singing through this TV takes the screen for its lyrics.
+    val singing =
+        graph.tvReceiver
+            ?.show
+            ?.collectAsState()
+            ?.value
     // The first launch asks for the user's taste before anything else.
-    if (recs.needsPoll) {
+    if (singing != null) {
+        graph.tvReceiver?.let { TvSingScreen(it, screen.safeDrawingPadding()) }
+    } else if (recs.needsPoll) {
         ArtistPollScreen(
             graph.recs,
             onFinish = { graph.recs.finishPoll(liked) },
@@ -199,6 +207,7 @@ private fun ScreenContent(
             graph.cast,
             graph.lyrics,
             graph.karaoke,
+            { SingButton(graph.cast, graph.mic, graph.tvSender) },
             onBack,
             toAlbum,
             onArtist,

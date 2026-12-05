@@ -132,6 +132,18 @@ internal fun LyricsView(
     modifier: Modifier = Modifier,
 ) {
     val position by positionState(controller.player)
+    LyricLines(lyrics, position, style, controller::seekTo, modifier)
+}
+
+/** [lyrics] at [position] ms: the sung line bold and kept in view, the others fading; a tap gives [onLine] its time. */
+@Composable
+internal fun LyricLines(
+    lyrics: Lyrics,
+    position: Long,
+    style: TextStyle,
+    onLine: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val current = if (lyrics.synced) currentLine(lyrics.lines, position) else -1
     val list = rememberLazyListState()
     LaunchedEffect(current) {
@@ -165,7 +177,7 @@ internal fun LyricsView(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = lyrics.synced) { controller.seekTo(line.timeMs) },
+                        .clickable(enabled = lyrics.synced) { onLine(line.timeMs) },
             )
         }
     }

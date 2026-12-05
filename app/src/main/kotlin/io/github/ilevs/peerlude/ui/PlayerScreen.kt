@@ -68,7 +68,10 @@ private const val REST_ALPHA = 0.35f
 private const val UNKNOWN_ALPHA = 0.15f
 private const val GROW_MS = 600
 
-/** The player opened from the bar: a big cover, the track, its album's heart, seeking, previous and next, casting. */
+/**
+ * The player opened from the bar: a big cover, the track, its album's heart, seeking, previous and next, casting, and
+ * [sing] beside the cast button.
+ */
 @Composable
 fun PlayerScreen(
     controller: StreamController,
@@ -76,6 +79,7 @@ fun PlayerScreen(
     cast: CastController,
     lrclib: LrcLib,
     karaoke: Karaoke,
+    sing: @Composable () -> Unit,
     onClose: () -> Unit,
     onAlbum: () -> Unit,
     onArtist: (String) -> Unit,
@@ -112,7 +116,7 @@ fun PlayerScreen(
         )
     }
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        PlayerHeader(playback.queueTitle, album?.title ?: playback.albumTitle.orEmpty(), cast, onClose, onAlbum)
+        PlayerHeader(playback.queueTitle, album?.title ?: playback.albumTitle.orEmpty(), cast, onClose, onAlbum, sing)
         // Landscape head units are short: the cover goes beside the controls instead of above them.
         if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             Row(
@@ -157,6 +161,7 @@ private fun PlayerHeader(
     cast: CastController,
     onClose: () -> Unit,
     onAlbum: () -> Unit,
+    sing: @Composable () -> Unit,
 ) {
     val onTitle = if (queue != null) onClose else onAlbum
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,6 +177,7 @@ private fun PlayerHeader(
             // A tap opens the album's track list.
             modifier = Modifier.weight(1f).clickable(onClick = onTitle).padding(vertical = 12.dp),
         )
+        sing()
         CastButton(cast)
     }
 }

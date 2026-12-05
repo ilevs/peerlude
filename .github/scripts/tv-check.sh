@@ -226,5 +226,23 @@ dpad "Listen" RIGHT 4 || dpad "Listen" UP 20 || fail "The vibe button cannot be 
 sleep 2
 adb exec-out screencap -p > screen-tv-vibe.png
 echo "::endgroup::"
+
+echo "::group::A phone sings through this TV"
+# The phone's stream (cast/TvSender.kt) from the runner, through the emulator's UDP redirect to the TV's receiver.
+# The TV pauses its own track, shows the phone's track and lyrics, plays the stream and answers how long it holds it.
+tv_port=$(adb logcat -d -s peerlude | grep -oE 'tv receiver: listening on port [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+[ -n "$tv_port" ] || fail "The TV receiver did not start"
+adb emu redir add "udp:47017:$tv_port"
+python3 -I "$here/tv-sing.py" 127.0.0.1 47017 8 | tee tv-sing.txt &
+sleep 4
+screen | grep -q 'text="CI singer"' || fail "The TV does not show the phone's track while it streams"
+adb exec-out screencap -p > screen-tv-sing.png
+wait
+grep '^METRIC' tv-sing.txt >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+adb logcat -d -s peerlude | grep "tv receiver" | tail -5
+sleep 4
+screen | grep -q 'text="CI singer"' && fail "The TV still shows the phone's track after the phone stopped"
+playing && fail "The TV's own track played on under the phone's stream"
+echo "::endgroup::"
 adb shell pidof "$package" > /dev/null || fail "The app died on Android TV"
 echo "Played and controlled a track with the remote only."

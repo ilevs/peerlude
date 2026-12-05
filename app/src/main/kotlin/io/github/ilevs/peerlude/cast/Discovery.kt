@@ -19,6 +19,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
+import java.util.logging.Logger
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.coroutines.resume
 
@@ -36,11 +37,16 @@ private const val ST_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
 private const val ST_ROOT = "upnp:rootdevice"
 private const val ST_ROKU = "roku:ecp"
 
-/** Finds TVs on the local network: DLNA renderers and Rokus by SSDP, Cast devices by mDNS. */
+/**
+ * Finds TVs on the local network: DLNA renderers and Rokus by SSDP, Cast devices and TVs running Peerlude (which
+ * [tv] streams to) by mDNS, except this device's own announcement [ownName].
+ */
 class Discovery(
     private val nsd: NsdManager,
     private val http: OkHttpClient,
     private val io: CoroutineDispatcher,
+    private val tv: TvSender? = null,
+    private val ownName: () -> String? = { null },
 ) {
     suspend fun find(): List<Renderer> =
         coroutineScope {
@@ -52,22 +58,48 @@ class Discovery(
     @Suppress("DEPRECATION") // resolveService and host: their replacements need API 34, minSdk is 26
     private suspend fun castDevices(): List<Renderer> {
         val found = Channel<NsdServiceInfo>(Channel.UNLIMITED)
-        val listener = NsdListener { found.trySend(it) }
-        nsd.discoverServices(CAST_SERVICE, NsdManager.PROTOCOL_DNS_SD, listener)
+        val listeners =
+            listOfNotNull(
+                CAST_SERVICE,
+                TV_SERVICE.takeIf {
+                    tv != null
+                },
+            ).associateWith { _ -> NsdListener { found.trySend(it) } }
+        listeners.forEach { (type, listener) -> nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }
         val devices = mutableListOf<Renderer>()
         try {
             withTimeoutOrNull(NSD_WAIT_MS) {
                 // One at a time: before API 34 a second resolve while one runs fails.
                 for (service in found) {
                     val info = resolve(service) ?: continue
-                    val name = info.attributes["fn"]?.toString(Charsets.UTF_8) ?: info.serviceName
-                    castAddress(info)?.hostAddress?.let { devices += GoogleCastRenderer(name, it, info.port) }
+                    castAddress(info)?.hostAddress?.let { host -> renderer(info, host)?.let(devices::add) }
                 }
             }
         } finally {
-            runCatching { nsd.stopServiceDiscovery(listener) }
+            listeners.values.forEach { runCatching { nsd.stopServiceDiscovery(it) } }
         }
         return devices
+    }
+
+    private fun renderer(
+        info: NsdServiceInfo,
+        host: String,
+    ): Renderer? {
+        val sender = tv
+        return when {
+            !info.serviceType.contains(TV_SERVICE) -> {
+                val name = info.attributes["fn"]?.toString(Charsets.UTF_8) ?: info.serviceName
+                GoogleCastRenderer(name, host, info.port)
+            }
+
+            sender == null || info.serviceName == ownName() -> {
+                null
+            }
+
+            else -> {
+                PeerludeTv(info.serviceName, host, info.port, sender)
+            }
+        }
     }
 
     // The IPv4 address when the device has one: from an IPv6 link-local one the TV would get a media URL it
@@ -238,4 +270,45 @@ internal fun parseSsdp(answer: String): Pair<String, String>? {
     val target = headers["st"]
     val location = headers["location"]
     return if (target != null && location != null) target to location else null
+}
+
+/** Announces this TV's [TvReceiver] on [port], so phones on the network find it; [onName] gets the name it got. */
+fun announceTv(
+    nsd: NsdManager,
+    name: String,
+    port: Int,
+    onName: (String) -> Unit,
+) {
+    val info =
+        NsdServiceInfo().apply {
+            serviceName = name
+            serviceType = TV_SERVICE
+            setPort(port)
+        }
+    nsd.registerService(
+        info,
+        NsdManager.PROTOCOL_DNS_SD,
+        object : NsdManager.RegistrationListener {
+            // Another device may hold the name: the system then picks one like "Name (2)".
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = onName(serviceInfo.serviceName)
+
+            override fun onRegistrationFailed(
+                serviceInfo: NsdServiceInfo,
+                errorCode: Int,
+            ) {
+                Logger.getLogger("peerlude").warning("tv receiver: not announced, error $errorCode")
+            }
+
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                // The announcement lives as long as the app.
+            }
+
+            override fun onUnregistrationFailed(
+                serviceInfo: NsdServiceInfo,
+                errorCode: Int,
+            ) {
+                // Never unregistered.
+            }
+        },
+    )
 }
