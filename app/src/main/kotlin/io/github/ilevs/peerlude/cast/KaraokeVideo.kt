@@ -17,7 +17,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import io.github.ilevs.peerlude.catalog.LyricLine
-import io.github.ilevs.peerlude.catalog.currentLine
+import io.github.ilevs.peerlude.catalog.Lyrics
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -37,9 +37,15 @@ private const val HEIGHT = 720
 private const val FPS = 10
 private const val VIDEO_BITRATE = 1_500_000
 private const val AUDIO_BITRATE = 128_000
-private const val KEY_INTERVAL_S = 2
-private const val SEGMENT_US = 2_000_000L
-private const val SEGMENTS_KEPT = 6
+
+// One-second segments: a receiver plays about three segments behind the live edge, so the voice slider and a
+// pause are heard that much later on the TV (2 s segments with a 4 s target duration put the Haier ~12 s behind).
+private const val KEY_INTERVAL_S = 1
+private const val SEGMENT_US = 1_000_000L
+
+// 30 s of segments: a TV that plays far behind the live edge still finds the one it asks for. Six of 2 s, as many
+// seconds as the Haier lagged, ran out under it and the track cut out every 5-15 s (ilia, 2026-12-05).
+private const val SEGMENTS_KEPT = 30
 private const val US_PER_S = 1_000_000L
 private const val MS_PER_S = 1_000L
 private const val MS_PER_MINUTE = 60_000L
@@ -64,18 +70,33 @@ private const val SINK_LEAD_MS = 250L
 
 private val log = Logger.getLogger("peerlude")
 
-/** The karaoke for [CastController]: the [video], whether karaoke [isOn], and a track's artist and synced lyrics. */
+/**
+ * The karaoke for [CastController]: the [video], whether karaoke [isOn], and a track's artist and lyrics (null when
+ * there are none; throws when they could not be fetched).
+ */
 class KaraokeCast(
     val video: KaraokeVideo,
     val isOn: StateFlow<Boolean>,
-    val lyrics: suspend (MediaItem) -> Pair<String, List<LyricLine>?>,
-)
+    val lyrics: suspend (MediaItem) -> Pair<String, Lyrics?>,
+) {
+    /** The TV's picture of [item] with its lyrics; null when they could not be fetched, to be tried again. */
+    suspend fun scene(
+        item: MediaItem,
+        title: String,
+    ): Scene? {
+        val found = runCatching { lyrics(item) }
+        log.info("TV video lyrics «$title»: ${found.map { (_, it) -> it?.lines?.size ?: "none" }}")
+        val (artist, words) = found.getOrNull() ?: return null
+        return Scene(title, artist, words?.lines, words?.synced ?: true)
+    }
+}
 
 /** What the TV shows: the track, its lyrics (null while unknown) and where the phone is in it. */
 data class Scene(
     val title: String = "",
     val artist: String = "",
     val lines: List<LyricLine>? = null,
+    val synced: Boolean = true,
     val positionMs: Long = 0,
     val atMs: Long = 0,
     val isPlaying: Boolean = false,
@@ -145,10 +166,22 @@ class KaraokeVideo : TeeAudioProcessor.AudioBufferSink {
         val number = path.removePrefix(segmentPrefix).removeSuffix(".ts").toIntOrNull()
         val segment = synchronized(lock) { segments.firstOrNull { it.first == number }?.second }
         when {
-            path == tsPath -> streamTs(out)
-            path == hlsPath -> respond(out, "application/vnd.apple.mpegurl", awaitPlaylist().toByteArray())
-            path.startsWith(segmentPrefix) && segment != null -> respond(out, "video/mp2t", segment)
-            else -> return false
+            path == tsPath -> {
+                streamTs(out)
+            }
+
+            path == hlsPath -> {
+                respond(out, "application/vnd.apple.mpegurl", awaitPlaylist().toByteArray())
+            }
+
+            path.startsWith(segmentPrefix) && segment != null -> {
+                respond(out, "video/mp2t", segment)
+            }
+
+            else -> {
+                if (number != null) log.warning { "karaoke video: segment $number asked for, no longer kept" }
+                return false
+            }
         }
         return true
     }
@@ -198,15 +231,7 @@ class KaraokeVideo : TeeAudioProcessor.AudioBufferSink {
 
     private fun playlist(): String =
         synchronized(lock) {
-            val first = segments.firstOrNull()?.first ?: 0
-            buildString {
-                append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${KEY_INTERVAL_S * 2}\n")
-                append("#EXT-X-MEDIA-SEQUENCE:$first\n")
-                segments.zip(segmentDurations).forEach { (segment, us) ->
-                    append("#EXTINF:%.3f,\n".format(Locale.ROOT, us.toDouble() / US_PER_S))
-                    append("${segmentPrefix.removePrefix("/")}${segment.first}.ts\n")
-                }
-            }
+            livePlaylist(segmentPrefix.removePrefix("/"), segments.map { it.first }.zip(segmentDurations))
         }
 
     // Under the lock: starts the encoder once a TV asked for the stream recently and the audio format is known.
@@ -427,6 +452,23 @@ class KaraokeVideo : TeeAudioProcessor.AudioBufferSink {
     }
 }
 
+/** The HLS playlist of the [segments] kept (number, duration in µs), named [prefix]<number>.ts. */
+internal fun livePlaylist(
+    prefix: String,
+    segments: List<Pair<Int, Long>>,
+): String {
+    // No segment may be longer than the target duration rounded; a receiver waits that long between reloads.
+    val target = maxOf(1L, segments.maxOfOrNull { (_, us) -> (us + US_PER_S / 2) / US_PER_S } ?: 1L)
+    return buildString {
+        append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:$target\n")
+        append("#EXT-X-MEDIA-SEQUENCE:${segments.firstOrNull()?.first ?: 0}\n")
+        segments.forEach { (number, us) ->
+            append("#EXTINF:%.3f,\n".format(Locale.ROOT, us.toDouble() / US_PER_S))
+            append("$prefix$number.ts\n")
+        }
+    }
+}
+
 internal fun clock(ms: Long) = "%d:%02d".format(Locale.ROOT, ms / MS_PER_MINUTE, ms / MS_PER_S % SECONDS_PER_MINUTE)
 
 // Draws one frame: the track at the top, the line being sung big in the middle, the lines around it dim.
@@ -455,7 +497,7 @@ private class Painter {
         canvas.drawText(track, margin, titleY, small)
         val lines = scene.lines.orEmpty()
         val elapsed = if (scene.isPlaying) SystemClock.elapsedRealtime() - scene.atMs else 0
-        val at = currentLine(lines, scene.positionMs + elapsed + SINK_LEAD_MS)
+        val at = lineAt(lines, scene.synced, scene.positionMs + elapsed + SINK_LEAD_MS, scene.durationMs)
         lines.getOrNull(at - 1)?.let { fit(canvas, it.text, previousY, dim) }
         fit(canvas, lines.getOrNull(at)?.text?.ifEmpty { null } ?: "♪", middle, lit)
         lines.getOrNull(at + 1)?.let { fit(canvas, it.text, nextY, dim) }
@@ -508,3 +550,19 @@ private class Painter {
 private const val DLNA_LIVE_HEADERS =
     "transferMode.dlna.org: Streaming\r\n" +
         "contentFeatures.dlna.org: DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n"
+
+/**
+ * The line sung at [positionMs]: by its time in [synced] lyrics; in lyrics without times, the line as far into
+ * them as the position is into the track's [durationMs], so the TV still shows the words roughly where they are.
+ */
+internal fun lineAt(
+    lines: List<LyricLine>,
+    synced: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+): Int =
+    when {
+        synced -> lines.indexOfLast { it.timeMs <= positionMs }
+        durationMs <= 0 || lines.isEmpty() -> -1
+        else -> (lines.size * positionMs / durationMs).toInt().coerceIn(0, lines.size - 1)
+    }
