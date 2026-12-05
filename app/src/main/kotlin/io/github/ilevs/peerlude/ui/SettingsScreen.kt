@@ -69,7 +69,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var settings by remember { mutableStateOf(store.load()) }
-    // The answer of the Soulseek login that the save starts, shown under the save button.
+    // The answer of the Soulseek login that the save starts, shown over the save button.
     var soulseek by remember { mutableStateOf<String?>(null) }
     val connected = stringResource(R.string.soulseek_connected)
     val loggingIn = stringResource(R.string.soulseek_logging_in)
@@ -111,8 +111,9 @@ fun SettingsScreen(
             settings = settings.copy(cacheLimitGb = it)
         })
         Text(stringResource(R.string.cache_limit_hint), style = MaterialTheme.typography.bodySmall)
-        Button(onClick = save) { Text(stringResource(R.string.save)) }
+        // Above the button: under it the answer could be below the screen's edge.
         soulseek?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Button(onClick = save) { Text(stringResource(R.string.save)) }
         LibrarySync(catalog)
         // Opening a magnet by hand and the torrent's peers and trackers: for checking, not for listening.
         OutlinedButton(onClick = onDebug) { Text(stringResource(R.string.tab_debug)) }
