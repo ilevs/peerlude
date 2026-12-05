@@ -253,7 +253,7 @@ class TvSender(
     }
 }
 
-private fun packet(
+internal fun packet(
     bytes: ByteArray,
     address: InetSocketAddress,
 ) = DatagramPacket(bytes, bytes.size, address)

@@ -1,6 +1,8 @@
 package io.github.ilevs.peerlude.cast
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import io.github.ilevs.peerlude.catalog.LyricLine
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -124,6 +126,7 @@ private class FlakyWifi(
  * flaky Wi-Fi (lost packets, a stall and the burst after it), the phone going away and another sample rate. The TV
  * must keep playing, stay near live and measure the delay from the mic to its speaker.
  */
+@OptIn(UnstableApi::class) // TvSender is the player's audio sink
 class TvLinkTest {
     private val speakers = mutableListOf<FakeSpeaker>()
     private var started = false

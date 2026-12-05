@@ -189,4 +189,4 @@ class TvReceiver(
     }
 }
 
-private fun packetMs(audio: TvAudio) = audio.length / BYTES_PER_SAMPLE / audio.channels * MS_PER_S / audio.sampleRate
+internal fun packetMs(audio: TvAudio) = audio.length / BYTES_PER_SAMPLE / audio.channels * MS_PER_S / audio.sampleRate

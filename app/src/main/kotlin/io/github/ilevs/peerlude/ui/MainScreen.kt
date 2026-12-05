@@ -216,13 +216,12 @@ private fun ScreenContent(
             graph.cast,
             graph.lyrics,
             graph.karaoke,
-            { SingButton(graph.cast, graph.mic, graph.tvSender) },
             onBack,
             toAlbum,
             onArtist,
             graph.vibe::dislike,
             modifier,
-        )
+        ) { SingButton(graph.cast, graph.mic, graph.tvSender) }
     }
     val settings = @Composable {
         SettingsScreen(

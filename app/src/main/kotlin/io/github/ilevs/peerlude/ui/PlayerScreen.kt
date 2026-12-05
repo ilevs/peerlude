@@ -70,7 +70,7 @@ private const val GROW_MS = 600
 
 /**
  * The player opened from the bar: a big cover, the track, its album's heart, seeking, previous and next, casting, and
- * [sing] beside the cast button.
+ * [content] beside the cast button.
  */
 @Composable
 fun PlayerScreen(
@@ -79,12 +79,12 @@ fun PlayerScreen(
     cast: CastController,
     lrclib: LrcLib,
     karaoke: Karaoke,
-    sing: @Composable () -> Unit,
     onClose: () -> Unit,
     onAlbum: () -> Unit,
     onArtist: (String) -> Unit,
     onDislike: (artist: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
 ) {
     val playback by playbackState(controller)
     val catalogState by catalog.state.collectAsState()
@@ -116,7 +116,7 @@ fun PlayerScreen(
         )
     }
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        PlayerHeader(playback.queueTitle, album?.title ?: playback.albumTitle.orEmpty(), cast, onClose, onAlbum, sing)
+        PlayerHeader(playback.queueTitle, album?.title ?: playback.albumTitle, cast, onClose, onAlbum, content)
         // Landscape head units are short: the cover goes beside the controls instead of above them.
         if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             Row(
@@ -157,11 +157,11 @@ fun PlayerScreen(
 @Composable
 private fun PlayerHeader(
     queue: String?,
-    albumTitle: String,
+    albumTitle: String?,
     cast: CastController,
     onClose: () -> Unit,
     onAlbum: () -> Unit,
-    sing: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val onTitle = if (queue != null) onClose else onAlbum
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,7 +169,7 @@ private fun PlayerHeader(
             Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.close_player))
         }
         Text(
-            text = queue ?: stringResource(R.string.player_album, albumTitle),
+            text = queue ?: stringResource(R.string.player_album, albumTitle.orEmpty()),
             style = MaterialTheme.typography.titleSmall,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -177,7 +177,7 @@ private fun PlayerHeader(
             // A tap opens the album's track list.
             modifier = Modifier.weight(1f).clickable(onClick = onTitle).padding(vertical = 12.dp),
         )
-        sing()
+        content()
         CastButton(cast)
     }
 }
