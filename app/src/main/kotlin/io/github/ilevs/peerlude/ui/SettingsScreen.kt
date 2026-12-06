@@ -30,6 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -135,6 +138,7 @@ fun SoulseekLoginScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val buttons = remember { FocusRequester() }
     BackHandler(onBack = onFinish)
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -143,12 +147,25 @@ fun SoulseekLoginScreen(
         Text(stringResource(R.string.soulseek_ask_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.soulseek_hint), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.soulseek_ask_hint), style = MaterialTheme.typography.bodyMedium)
-        Credentials(settings.soulseekLogin, settings.soulseekPassword, onChange = { login, password ->
-            settings = settings.copy(soulseekLogin = login, soulseekPassword = password)
+        Field(R.string.login, settings.soulseekLogin, onValueChange = {
+            settings = settings.copy(soulseekLogin = it)
             error = null
         })
+        // Down from the password goes to the buttons by name: a TV remote found nothing below it at times (CI).
+        Field(
+            R.string.password,
+            settings.soulseekPassword,
+            isSecret = true,
+            modifier = Modifier.focusProperties { down = buttons },
+            onValueChange = {
+                settings = settings.copy(soulseekPassword = it)
+                error = null
+            },
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = onFinish) { Text(stringResource(R.string.poll_skip)) }
+            TextButton(onClick = onFinish, modifier = Modifier.focusRequester(buttons)) {
+                Text(stringResource(R.string.poll_skip))
+            }
             Button(
                 onClick = {
                     store.save(settings)
