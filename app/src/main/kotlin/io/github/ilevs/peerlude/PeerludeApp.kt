@@ -20,6 +20,7 @@ private val readable = Regex("[\\x20-\\x7e]{6,}")
 private val noise = Regex("^(/system/|/apex/|/vendor/|/data/app/|/dev/|\\[anon).*")
 
 /** What the system recorded of a process that ended: the reason, and the readable part of a native crash's trace. */
+@RequiresApi(Build.VERSION_CODES.R)
 fun exitReport(exit: ApplicationExitInfo): String {
     val trace =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {

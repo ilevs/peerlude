@@ -88,7 +88,7 @@ fun probeKaraoke(
 }
 
 // How the probe's process ended, as the system recorded it (Android 11+), which shows up a moment after its death.
-private fun lastProbeExit(
+internal fun lastProbeExit(
     context: Context,
     since: Long,
 ): String {

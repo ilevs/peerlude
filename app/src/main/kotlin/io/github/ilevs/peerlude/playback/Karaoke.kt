@@ -327,7 +327,7 @@ class Karaoke(
 }
 
 /** The separator for [isMdx] or Spleeter, from the models in [dir], and its sessions to close. Blocking. */
-private fun openModel(
+internal fun openModel(
     dir: File,
     isMdx: Boolean,
 ): Pair<Separator, List<OrtSession>> {
