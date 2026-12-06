@@ -1572,6 +1572,8 @@ type_into "Адрес" "127.0.0.1"
 type_into "Порт" "9"
 tap_scrolling "Сохранить" || fail "No save button"
 await_text "Soulseek: неверный пароль" 30 || fail "A wrong Soulseek password in the settings did not say so at the save"
+# Back to the top: near the save button the first "Пароль" on screen is the proxy's.
+for _ in $(seq 8); do adb shell input swipe 160 200 160 460 200; done
 tap_scrolling "Пароль" || fail "No password field"
 adb shell input keyevent 123 67
 adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent 4
