@@ -693,6 +693,10 @@ grep -q '#EXTINF' karaoke.m3u8 || fail "The karaoke HLS playlist lists no segmen
 MODULES="$receiver_modules/node_modules" node "$here/cast-receiver.js" "${local_url%.ts}.m3u8" | tee receiver.txt
 grep -q '^Cast receiver: played' receiver.txt || fail "A Cast receiver's player cannot play the karaoke video"
 grep '^METRIC' receiver.txt >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# A TV that plays 12 s behind the live edge must not run out of the segments the phone keeps.
+MODULES="$receiver_modules/node_modules" node "$here/cast-receiver.js" "${local_url%.ts}.m3u8" 12 | tee receiver-far.txt
+grep '^METRIC' receiver-far.txt >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+grep -q '^Cast receiver: played' receiver-far.txt || fail "A Cast receiver 12 s behind the live edge cannot play the karaoke video"
 ffprobe -v error -show_entries stream=codec_name,width,height,nb_read_frames -count_frames karaoke.ts | tee video-probe.txt
 grep -q 'codec_name=h264' video-probe.txt && grep -q 'codec_name=aac' video-probe.txt ||
   fail "The karaoke video has no H.264 and AAC streams"

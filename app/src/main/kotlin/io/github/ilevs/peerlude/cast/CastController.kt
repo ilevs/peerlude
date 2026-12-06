@@ -32,6 +32,7 @@ private const val MAX_DRIFT_MS = 3_000L
 private const val SETTLE_MS = 4_000L
 private const val NO_SOUND_MS = 30_000L
 private const val MAX_FAILURES = 3
+private const val LYRICS_RETRY_MS = 5_000L
 private const val PLAYABLE_BYTES = 1_000_000L
 private const val BYTES_PER_KB = 1_000L
 
@@ -231,6 +232,8 @@ class CastController(
     private suspend fun showScenes() {
         var shown: String? = null
         var withLyrics: String? = null
+        var lyricsTriedAt = 0L
+
         while (currentCoroutineContext().isActive) {
             delay(SCENE_INTERVAL_MS)
             val item = player.currentMediaItem
@@ -241,14 +244,18 @@ class CastController(
                     .orEmpty()
             if (item.mediaId != shown) {
                 shown = item.mediaId
+                lyricsTriedAt = 0L
                 video.scene = Scene(title = title)
             }
-            // The lyrics are picked by the track's length, unknown until the new track is prepared.
-            if (withLyrics != shown && player.duration > 0) {
-                withLyrics = shown
-                val (artist, lines) = karaoke.lyrics(item)
-                log.info("TV video lyrics «$artist - $title»: ${lines?.size ?: "none synced"}")
-                if (player.currentMediaItem?.mediaId == shown) video.scene = Scene(title, artist, lines)
+            // The lyrics are picked by the track's length, unknown until the new track is prepared. A failed fetch
+            // (lrclib.net slow or out of reach) is tried again: once given up, a track stayed without words.
+            val now = SystemClock.elapsedRealtime()
+            if (withLyrics != shown && player.duration > 0 && now - lyricsTriedAt > LYRICS_RETRY_MS) {
+                lyricsTriedAt = now
+                karaoke.scene(item, title)?.let {
+                    withLyrics = shown
+                    video.scene = it
+                }
             }
             video.scene =
                 video.scene.copy(
