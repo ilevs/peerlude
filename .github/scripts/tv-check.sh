@@ -94,6 +94,8 @@ else
   metric tv_launch_to_ui_s "$launched"
 fi
 adb exec-out screencap -p > screen-tv-start.png
+# Read now: the log's ring buffer has rotated past the app's start by the time a phone sings through the TV.
+tv_port=$(adb logcat -d -s peerlude | grep -oE 'tv receiver: listening on port [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 
 echo "::group::Search with the remote"
 # The app opens on "My vibe": over to the tabs, along them to the search tab, then into its field.
@@ -259,7 +261,6 @@ echo "::endgroup::"
 echo "::group::A phone sings through this TV"
 # The phone's stream (cast/TvSender.kt) from the runner, through the emulator's UDP redirect to the TV's receiver.
 # The TV pauses its own track, shows the phone's track and lyrics, plays the stream and answers how long it holds it.
-tv_port=$(adb logcat -d -s peerlude | grep -oE 'tv receiver: listening on port [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 [ -n "$tv_port" ] || fail "The TV receiver did not start"
 adb emu redir add "udp:47017:$tv_port"
 python3 -I "$here/tv-sing.py" 127.0.0.1 47017 8 | tee tv-sing.txt &
