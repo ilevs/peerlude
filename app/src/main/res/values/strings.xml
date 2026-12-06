@@ -82,6 +82,11 @@
   <string name="archive_details">%1$s · %2$.0f MB · streamed over HTTP</string>
   <string name="soulseek_section" translatable="false">Soulseek</string>
   <string name="soulseek_hint">A fallback source: the album is looked up there when the trackers don’t have it. The account is created at the first login, and its password can’t be recovered.</string>
+  <string name="soulseek_ask_title">Log in to Soulseek</string>
+  <string name="soulseek_ask_hint">Make up a login and a password, or skip: you can enter them later in Settings.</string>
+  <string name="soulseek_log_in">Log in</string>
+  <string name="soulseek_logging_in">Logging in…</string>
+  <string name="soulseek_connected">Soulseek: logged in</string>
   <string name="login">Login</string>
   <string name="password">Password</string>
   <string name="proxy_section">Proxy</string>

@@ -6,8 +6,10 @@ import io.github.ilevs.peerlude.search.raceOpening
 import io.github.ilevs.peerlude.useEnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.nio.file.Files
 
 class SoulseekEngineTest {
@@ -111,10 +113,28 @@ class SoulseekEngineTest {
         engine.awaitBytes(file, 0, 300)
     }
 
+    @Test
+    fun aNewLoginOrPasswordLogsInAtOnceTheSameOneKeepsTheSession() {
+        val api = FakeApi()
+        val engine = SoulseekEngine(Files.createTempDirectory("soulseek").toFile()) { api }
+        engine.connect("anna", "old", share = false)
+        engine.connect("anna", "old", share = true)
+        engine.connect("anna", "new", share = false)
+        assertEquals(listOf("anna/old", "anna/new"), api.logins)
+        // A refused password is not kept as the session's: the next call tries again.
+        api.refuse = "Authentication failed: INVALIDPASS"
+        assertThrows(IOException::class.java) { engine.connect("anna", "typo", share = false) }
+        api.refuse = null
+        engine.connect("anna", "typo", share = false)
+        assertEquals(listOf("anna/old", "anna/new", "anna/typo", "anna/typo"), api.logins)
+    }
+
     /** Each user's download reports the next of its states on every poll, then stays at the last one. */
     private class FakeApi : SoulseekApi {
         val states = mutableMapOf<String, MutableList<Long>>()
         val cancelled = mutableSetOf<String>()
+        val logins = mutableListOf<String>()
+        var refuse: String? = null
         private val users = mutableListOf<String>()
 
         override fun login(
@@ -122,7 +142,10 @@ class SoulseekEngineTest {
             password: String,
             shareDir: String,
             listenPort: Int,
-        ): String? = null
+        ): String? {
+            logins += "$username/$password"
+            return refuse
+        }
 
         override fun isOnline() = true
 

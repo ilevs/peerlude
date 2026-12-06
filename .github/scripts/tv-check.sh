@@ -76,6 +76,14 @@ if screen | grep -q 'text="Who do you listen to'; then
   dpad "Skip" DOWN 4 || fail "The taste poll's skip button cannot be reached by remote"
   key CENTER
   skipped=$(date +%s)
+  # Then the Soulseek login, skippable by remote too: down through its two fields to the skip button.
+  for _ in $(seq 10); do
+    screen | grep -q 'text="Log in to Soulseek"' && break
+    sleep 1
+  done || fail "No Soulseek login after the taste poll"
+  adb shell dumpsys input_method | grep -q "mInputShown=true" && key BACK
+  dpad "Skip" DOWN 5 || fail "The Soulseek login's skip button cannot be reached by remote"
+  key CENTER
   for _ in $(seq 10); do
     screen | grep -q 'text="Search"' && break
     sleep 1

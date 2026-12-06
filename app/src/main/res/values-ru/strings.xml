@@ -77,6 +77,11 @@
   <string name="result_details">%1$s · %2$.0f МБ · Сиды: %3$d</string>
   <string name="archive_details">%1$s · %2$.0f МБ · по HTTP</string>
   <string name="soulseek_hint">Запасной источник: ищет там альбом, если на трекерах его нет. Аккаунт создаётся при первом входе, пароль не восстановить.</string>
+  <string name="soulseek_ask_title">Вход в Soulseek</string>
+  <string name="soulseek_ask_hint">Придумайте логин и пароль или пропустите: их можно вписать позже в настройках.</string>
+  <string name="soulseek_log_in">Войти</string>
+  <string name="soulseek_logging_in">Вход…</string>
+  <string name="soulseek_connected">Soulseek: вход выполнен</string>
   <string name="login">Логин</string>
   <string name="password">Пароль</string>
   <string name="proxy_section">Прокси</string>

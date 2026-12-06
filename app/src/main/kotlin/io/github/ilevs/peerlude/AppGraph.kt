@@ -53,6 +53,7 @@ import io.github.ilevs.peerlude.engine.SoulseekStalledException
 import io.github.ilevs.peerlude.engine.TorrentEngine
 import io.github.ilevs.peerlude.engine.cachedHashes
 import io.github.ilevs.peerlude.engine.downloadedBytes
+import io.github.ilevs.peerlude.engine.login
 import io.github.ilevs.peerlude.engine.parseSoulseekUri
 import io.github.ilevs.peerlude.engine.parseTorrentUri
 import io.github.ilevs.peerlude.engine.toUri
@@ -404,6 +405,11 @@ class AppGraph(
             )
         // Without times too: the TV then pages through them by the position.
         return artist to withContext(io) { lyrics.find(artist, title, player.duration) }
+    }
+
+    /** Logs in to Soulseek at a save of the settings, see [SoulseekEngine.login]. */
+    val loginSoulseek: suspend (UserSettings) -> String? = { user ->
+        withContext(io) { soulseek.login(user.soulseekLogin.trim(), user.soulseekPassword, user.seeding) }
     }
 
     /** Bytes of downloaded audio on the device, torrents and Soulseek. */

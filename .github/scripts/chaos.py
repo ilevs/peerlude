@@ -315,6 +315,9 @@ def run(seed):
     launch()
     time.sleep(5)
     tap("Пропустить")
+    # The Soulseek login that follows the taste poll on the first launch.
+    time.sleep(1)
+    tap("Пропустить")
     crashes0, anrs0 = crash_counts()
     broken = []
     for step in range(1, steps + 1):
