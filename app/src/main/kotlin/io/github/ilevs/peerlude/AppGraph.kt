@@ -31,7 +31,7 @@ import io.github.ilevs.peerlude.catalog.ITunes
 import io.github.ilevs.peerlude.catalog.ListenBrainz
 import io.github.ilevs.peerlude.catalog.LocalTrack
 import io.github.ilevs.peerlude.catalog.LrcLib
-import io.github.ilevs.peerlude.catalog.LyricLine
+import io.github.ilevs.peerlude.catalog.Lyrics
 import io.github.ilevs.peerlude.catalog.MusicBrainz
 import io.github.ilevs.peerlude.catalog.RecommendController
 import io.github.ilevs.peerlude.catalog.SeenIndex
@@ -100,6 +100,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 // the file is on disk anyway. Tune with the startup numbers from the stream screen.
 private const val MIN_BUFFER_MS = 15_000
 private const val CONNECT_S = 5L
+private const val LYRICS_READ_S = 30L
 private const val CARDIGANN = "cardigann"
 
 // OkHttp 4 tries an address family to its end: a dead IPv6 route (a VPN, CI's MusicBrainz) held each call the whole
@@ -281,7 +282,9 @@ class AppGraph(
             // ever blocked where users are.
             archive = InternetArchive(::trackerClient),
         )
-    val lyrics = LrcLib(catalogClient)
+
+    // lrclib.net's search takes over 10 s at times; the lyrics came too late or never.
+    val lyrics = LrcLib(catalogClient.newBuilder().readTimeout(LYRICS_READ_S, TimeUnit.SECONDS).build())
 
     val recs =
         RecommendController(
@@ -351,7 +354,7 @@ class AppGraph(
         )
 
     // The artist of [item]'s catalog album and the track's synced lyrics, for the karaoke on a TV.
-    private suspend fun karaokeLyrics(item: MediaItem): Pair<String, List<LyricLine>?> {
+    private suspend fun karaokeLyrics(item: MediaItem): Pair<String, Lyrics?> {
         val artist =
             catalog.state.value
                 .album(item.mediaMetadata.extras?.getString(ALBUM_ID))
@@ -367,8 +370,8 @@ class AppGraph(
                     .orEmpty(),
                 artist,
             )
-        val found = withContext(io) { runCatching { lyrics.find(artist, title, player.duration) }.getOrNull() }
-        return artist to found?.takeIf { it.synced }?.lines
+        // Without times too: the TV then pages through them by the position.
+        return artist to withContext(io) { lyrics.find(artist, title, player.duration) }
     }
 
     /** Bytes of downloaded audio on the device, torrents and Soulseek. */
