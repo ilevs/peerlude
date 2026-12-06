@@ -87,6 +87,12 @@
       </intent-filter>
     </service>
 
+    <!-- Karaoke's first run on a 32-bit device, in a process of its own: a native crash there spares the app. -->
+    <service
+      android:name=".playback.KaraokeProbe"
+      android:exported="false"
+      android:process=":karaoke" />
+
     <!-- Media buttons (steering wheel, headset, system "resume") start playback while the app is closed. -->
     <receiver
       android:name="androidx.media3.session.MediaButtonReceiver"

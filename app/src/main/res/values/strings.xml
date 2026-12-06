@@ -163,6 +163,8 @@
   <string name="karaoke_turned_off">karaoke was turned off</string>
   <string name="karaoke_download_broken">the model downloaded damaged, please try again</string>
   <string name="karaoke_not_saved">the model was not saved</string>
+  <string name="karaoke_crashes">karaoke closes on this device (%1$s)</string>
+  <string name="karaoke_probe_slow">the model test did not finish in %1$d s</string>
   <string name="karaoke_sample_rate">karaoke does not work at %1$d Hz</string>
   <string name="lyrics_unsynced">Lyrics of another edition, not synced</string>
   <string name="album_not_on_trackers">Album “%1$s” was not found on the trackers (%2$s)</string>

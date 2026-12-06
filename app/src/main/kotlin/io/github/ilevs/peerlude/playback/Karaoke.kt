@@ -65,6 +65,12 @@ private const val MAX_MDX_RTF = 0.8f
 
 // Marks a device MDX-Net was too slow on, so it starts with Spleeter next time.
 private const val SLOW_MARKER = "mdx-too-slow"
+
+// Marks a device the model ran on in the probe's own process, so the next switch skips the probe.
+private const val PROBED_MARKER = "probed"
+
+/** The karaoke models' folder in the app's files. */
+const val KARAOKE_DIR = "karaoke"
 private const val MDX_RATE = 44_100f
 private const val MS_PER_S = 1_000
 private const val COPY_BUFFER = 64 * 1024
@@ -106,6 +112,7 @@ class Karaoke(
     private val client: OkHttpClient,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    private val probe: (isMdx: Boolean) -> String?,
     private val restart: () -> Unit,
 ) {
     private val mutableState = MutableStateFlow<KaraokeState>(KaraokeState.Off)
@@ -186,15 +193,16 @@ class Karaoke(
             val file = File(dir, model.name)
             if (!file.exists()) download(file, model) { percent -> (i * PERCENT + percent) / files.size }
         }
+        // The owner's 32-bit Haier TV closed the app on the karaoke button, which no catch could stop: a native crash
+        // or a kill for memory now costs only the probe's process.
+        if (!is64Bit && !File(dir, PROBED_MARKER).exists()) {
+            val probeStarted = SystemClock.elapsedRealtime()
+            probe(isMdx)?.let { throw IOException(it) }
+            log.info { "karaoke model: probe passed in ${SystemClock.elapsedRealtime() - probeStarted} ms" }
+            File(dir, PROBED_MARKER).createNewFile()
+        }
         val started = SystemClock.elapsedRealtime()
-        val env = OrtEnvironment.getEnvironment()
-        val sessions = files.map { env.createSession(File(dir, it.name).path, OrtSession.SessionOptions()) }
-        val loaded =
-            if (isMdx) {
-                mdxSeparator { run(sessions[0], it, MDX_SHAPE) }
-            } else {
-                spleeterSeparator({ run(sessions[0], it, SPLEETER_SHAPE) }, { run(sessions[1], it, SPLEETER_SHAPE) })
-            }
+        val (loaded, sessions) = openModel(dir, isMdx)
         log.info { "karaoke model: loaded in ${SystemClock.elapsedRealtime() - started} ms" }
         if (isMdx && !keepsUp(loaded)) {
             log.warning { "karaoke: MDX-Net is too slow here, switching to Spleeter" }
@@ -287,25 +295,6 @@ class Karaoke(
         }
     }
 
-    private fun run(
-        session: OrtSession,
-        spectrum: FloatArray,
-        shape: LongArray,
-    ): FloatArray {
-        val env = OrtEnvironment.getEnvironment()
-        try {
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(spectrum), shape).use { input ->
-                session.run(mapOf(session.inputNames.first() to input)).use { result ->
-                    val out = FloatArray(spectrum.size)
-                    (result[0] as OnnxTensor).floatBuffer.get(out)
-                    return out
-                }
-            }
-        } catch (e: OrtException) {
-            throw IllegalStateException(e)
-        }
-    }
-
     private inner class Events : SplitEvents {
         private val flushedAt = SystemClock.elapsedRealtime()
 
@@ -334,5 +323,54 @@ class Karaoke(
             log.warning { "karaoke model failed: $error" }
             mutableState.value = KaraokeState.Failed(error.message ?: error.toString())
         }
+    }
+}
+
+/** The separator for [isMdx] or Spleeter, from the models in [dir], and its sessions to close. Blocking. */
+private fun openModel(
+    dir: File,
+    isMdx: Boolean,
+): Pair<Separator, List<OrtSession>> {
+    val env = OrtEnvironment.getEnvironment()
+    val names = if (isMdx) listOf(MDX.name) else SPLEETER.map { it.name }
+    val sessions = names.map { env.createSession(File(dir, it).path, OrtSession.SessionOptions()) }
+    val separator =
+        if (isMdx) {
+            mdxSeparator { run(sessions[0], it, MDX_SHAPE) }
+        } else {
+            spleeterSeparator({ run(sessions[0], it, SPLEETER_SHAPE) }, { run(sessions[1], it, SPLEETER_SHAPE) })
+        }
+    return separator to sessions
+}
+
+/** Opens the downloaded model and separates one chunk of silence, as [KaraokeProbe] does in its own process. */
+fun probeModel(
+    dir: File,
+    isMdx: Boolean,
+) {
+    val (separator, sessions) = openModel(dir, isMdx)
+    try {
+        separator.instrumental(FloatArray(separator.chunk), FloatArray(separator.chunk))
+    } finally {
+        sessions.forEach { it.close() }
+    }
+}
+
+private fun run(
+    session: OrtSession,
+    spectrum: FloatArray,
+    shape: LongArray,
+): FloatArray {
+    val env = OrtEnvironment.getEnvironment()
+    try {
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(spectrum), shape).use { input ->
+            session.run(mapOf(session.inputNames.first() to input)).use { result ->
+                val out = FloatArray(spectrum.size)
+                (result[0] as OnnxTensor).floatBuffer.get(out)
+                return out
+            }
+        }
+    } catch (e: OrtException) {
+        throw IllegalStateException(e)
     }
 }
