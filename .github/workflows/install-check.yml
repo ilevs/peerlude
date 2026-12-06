@@ -54,7 +54,7 @@ jobs:
             "$zipalign" -c -P 16 4 "$apk" && echo "aligned: $apk"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-apk
           path: app/build/outputs/apk/release/app-universal-release.apk
@@ -63,7 +63,7 @@ jobs:
       - name: Build the speech recognizer stub
         run: bash .github/voice-stub/build.sh voice-stub.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: voice-stub
           path: voice-stub.apk
@@ -129,7 +129,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screens-${{ matrix.api }}-${{ matrix.target }}
           # The karaoke video too, to replay what a TV got.
@@ -186,7 +186,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screens-tv-${{ matrix.api }}
           path: screen-*.png
@@ -239,7 +239,7 @@ jobs:
 
       - name: Upload monkey logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chaos-${{ matrix.api }}
           path: |
