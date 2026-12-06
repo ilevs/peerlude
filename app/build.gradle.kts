@@ -52,8 +52,8 @@ android {
         targetSdk = 36
         // Literals on purpose: release.yml writes the real version into the tagged commit, and F-Droid
         // reads it from this file in each tag.
-        versionCode = 1
-        versionName = "0.1.0-local"
+        versionCode = 137
+        versionName = "0.1.137"
     }
 
     signingConfigs {
