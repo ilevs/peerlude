@@ -2,9 +2,14 @@ package io.github.ilevs.peerlude
 
 import android.content.Context
 import android.content.res.AssetManager
+import android.content.res.Configuration.UI_MODE_TYPE_MASK
+import android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
 import android.net.nsd.NsdManager
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -16,12 +21,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import io.github.ilevs.peerlude.cast.AndroidSpeaker
 import io.github.ilevs.peerlude.cast.CastController
 import io.github.ilevs.peerlude.cast.Discovery
 import io.github.ilevs.peerlude.cast.KaraokeCast
 import io.github.ilevs.peerlude.cast.KaraokeVideo
 import io.github.ilevs.peerlude.cast.LocalNetwork
 import io.github.ilevs.peerlude.cast.MediaServer
+import io.github.ilevs.peerlude.cast.PhoneMic
+import io.github.ilevs.peerlude.cast.TvReceiver
+import io.github.ilevs.peerlude.cast.TvSender
+import io.github.ilevs.peerlude.cast.announceTv
 import io.github.ilevs.peerlude.cast.openMedia
 import io.github.ilevs.peerlude.catalog.CatalogController
 import io.github.ilevs.peerlude.catalog.Deezer
@@ -144,6 +154,12 @@ class AppGraph(
     // The karaoke for a TV: video the phone renders from the lyrics and the mix it plays.
     private val karaokeVideo = KaraokeVideo()
 
+    /** The phone's mic, sent to a TV running Peerlude. */
+    val mic = PhoneMic(context)
+
+    /** The sound the player makes and the mic, to a TV running Peerlude, with the scene the karaoke video draws. */
+    val tvSender = TvSender({ karaokeVideo.scene }, mic, SystemClock::elapsedRealtime)
+
     // A seek flushes the player's audio, so the karaoke switch applies at once. 1 ms on: a seek to the very
     // position the player holds (paused, or waiting for audio) does nothing, so nothing would flush.
     val karaoke =
@@ -156,7 +172,7 @@ class AppGraph(
 
     val player: ExoPlayer =
         playerBuilder(context)
-            .setRenderersFactory(MeteredRenderers(context, meter, karaoke.processor, karaokeVideo))
+            .setRenderersFactory(MeteredRenderers(context, meter, karaoke.processor, karaokeVideo, tvSender))
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
@@ -237,7 +253,8 @@ class AppGraph(
                 context.getSystemService(NsdManager::class.java),
                 OkHttpClient.Builder().socketFactory(LocalNetwork.sockets).build(),
                 io,
-            ),
+                tvSender,
+            ) { tvName },
             scope,
             KaraokeCast(
                 karaokeVideo,
@@ -247,6 +264,21 @@ class AppGraph(
                 ::karaokeLyrics,
             ),
         )
+
+    @Volatile
+    private var tvName: String? = null
+
+    /** On a TV: plays what a phone streams to it, the singer's voice included; null elsewhere. */
+    val tvReceiver =
+        TvReceiver(::AndroidSpeaker) {
+            // The phone's sound takes over: the TV's own track stops.
+            scope.launch { player.pause() }
+        }.takeIf { context.resources.configuration.uiMode and UI_MODE_TYPE_MASK == UI_MODE_TYPE_TELEVISION }
+            ?.also { receiver ->
+                val name =
+                    Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+                announceTv(context.getSystemService(NsdManager::class.java), name, receiver.start()) { tvName = it }
+            }
 
     val search = SearchController(sources, soulseek, engine, settings, scope, io)
 

@@ -94,6 +94,8 @@ else
   metric tv_launch_to_ui_s "$launched"
 fi
 adb exec-out screencap -p > screen-tv-start.png
+# Read now: the log's ring buffer has rotated past the app's start by the time a phone sings through the TV.
+tv_port=$(adb logcat -d -s peerlude | grep -oE 'tv receiver: listening on port [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 
 echo "::group::Search with the remote"
 # The app opens on "My vibe": over to the tabs, along them to the search tab, then into its field.
@@ -198,6 +200,27 @@ echo "Seek by remote: ${before}s to ${after}s"
 adb exec-out screencap -p > screen-tv-seek.png
 echo "::endgroup::"
 
+echo "::group::Karaoke on the 32-bit TV"
+# The owner's Haier (32-bit) closed the app on the karaoke button: Spleeter through ONNX Runtime's 32-bit library.
+dpad "Karaoke" DOWN 4 || dpad "Karaoke" RIGHT 4 || fail "The karaoke button cannot be reached by remote"
+karaoke_pressed=$(date +%s)
+key CENTER
+for _ in $(seq 240); do
+  sleep 1
+  adb shell pidof "$package" > /dev/null || fail "The app closed after the karaoke button"
+  adb logcat -d -s peerlude | grep -q "karaoke: sound .* after the switch" && break
+  screen | grep -o 'text="Karaoke did not start[^"]*"' && fail "Karaoke failed on the TV"
+done
+adb logcat -d -s peerlude | grep "karaoke" | tail -6
+adb logcat -d -s peerlude | grep -q "karaoke: sound .* after the switch" || fail "Karaoke gave no sound on the TV in 4 minutes"
+metric tv_karaoke_tap_to_sound_s "$karaoke_pressed"
+echo "METRIC tv_karaoke_rtf=$(adb logcat -d -s peerlude | grep -oE 'karaoke chunk: .* rtf [0-9.]+' | grep -oE '[0-9.]+$' |
+  sort -n | awk '{ a[NR] = $1 } END { if (NR) print a[int((NR + 1) / 2)]; else print "none" }')" |
+  tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+dpad "Original" DOWN 2 || fail "No button to turn karaoke off"
+key CENTER
+echo "::endgroup::"
+
 echo "::group::Settings with the remote"
 # Back collapses the full player to the album, under which are the tabs.
 key BACK
@@ -233,6 +256,23 @@ key CENTER
 dpad "Listen" RIGHT 4 || dpad "Listen" UP 20 || fail "The vibe button cannot be reached by remote"
 sleep 2
 adb exec-out screencap -p > screen-tv-vibe.png
+echo "::endgroup::"
+
+echo "::group::A phone sings through this TV"
+# The phone's stream (cast/TvSender.kt) from the runner, through the emulator's UDP redirect to the TV's receiver.
+# The TV pauses its own track, shows the phone's track and lyrics, plays the stream and answers how long it holds it.
+[ -n "$tv_port" ] || fail "The TV receiver did not start"
+adb emu redir add "udp:47017:$tv_port"
+python3 -I "$here/tv-sing.py" 127.0.0.1 47017 8 | tee tv-sing.txt &
+sleep 4
+screen | grep -q 'text="CI singer"' || fail "The TV does not show the phone's track while it streams"
+adb exec-out screencap -p > screen-tv-sing.png
+wait
+grep '^METRIC' tv-sing.txt >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+adb logcat -d -s peerlude | grep "tv receiver" | tail -5
+sleep 4
+screen | grep -q 'text="CI singer"' && fail "The TV still shows the phone's track after the phone stopped"
+playing && fail "The TV's own track played on under the phone's stream"
 echo "::endgroup::"
 adb shell pidof "$package" > /dev/null || fail "The app died on Android TV"
 echo "Played and controlled a track with the remote only."

@@ -7,6 +7,8 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- Singing through a TV running Peerlude: the phone's mic goes to the TV (cast/TvSender.kt). -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
   <!-- Android 11+ shows the app only the speech recognizers it names here: voice search (ui/VoiceSearch.kt). -->
   <queries>
@@ -21,6 +23,9 @@
     android:required="false" />
   <uses-feature
     android:name="android.software.leanback"
+    android:required="false" />
+  <uses-feature
+    android:name="android.hardware.microphone"
     android:required="false" />
 
   <application

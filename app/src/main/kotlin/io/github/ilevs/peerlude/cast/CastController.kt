@@ -129,6 +129,8 @@ class CastController(
             combine(karaoke.isOn, lyricsOnTv) { sings, reads -> sings || reads }.distinctUntilChanged().collect { on ->
                 // The address the emulator check fetches the karaoke video from.
                 if (on) log.info("karaoke video: ${server.url(video.tsPath, "127.0.0.1")}")
+                // The stream to a TV running Peerlude carries the karaoke as it is.
+                if (mutableActive.value is PeerludeTv) return@collect
                 // A TV switched between the track and the live video in one receiver session stays silent;
                 // starting the receiver again, as a reconnect does, plays it.
                 if (on != isLive) command { close() }
@@ -174,7 +176,8 @@ class CastController(
             // The live karaoke video goes on across tracks.
             isLive -> Unit
 
-            karaoke.isOn.value || lyricsOnTv.value -> loadVideo(renderer)
+            // A TV running Peerlude is live too: it plays the phone's sound as it streams, the karaoke included.
+            renderer is PeerludeTv || karaoke.isOn.value || lyricsOnTv.value -> loadVideo(renderer)
 
             else -> player.currentMediaItem?.let(::loadTrack)
         }
@@ -209,7 +212,7 @@ class CastController(
         }
     }
 
-    // DLNA TVs take the transport stream itself; Chromecast and Roku play it as HLS.
+    // DLNA TVs take the transport stream itself; Chromecast and Roku play it as HLS; a TV running Peerlude, the stream.
     private fun loadVideo(renderer: Renderer) {
         isLive = true
         loadedUrl = null
@@ -220,6 +223,7 @@ class CastController(
         command(isLoad = true) {
             val url = server.url(if (isDlna) video.tsPath else video.hlsPath, localAddressFacing(host))
             val mime = if (isDlna) "video/mp2t" else "application/x-mpegURL"
+            // A TV running Peerlude takes no URL: its load starts the stream.
             load(CastMedia(url, mime, if (isDlna) "ts" else "m3u8", "Karaoke", null, null, isLive = true), 0)
         }
     }
