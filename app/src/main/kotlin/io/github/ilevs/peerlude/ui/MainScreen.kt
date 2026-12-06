@@ -77,11 +77,27 @@ fun MainScreen(
     // On launch and on each like: the recommendations follow the likes.
     LaunchedEffect(liked) { graph.recs.refresh(liked) }
     val screen = modifier.background(MaterialTheme.colorScheme.background).then(if (isTv()) TvMargins else Modifier)
+    // Right after the taste poll, the first launch asks for a Soulseek login unless there is one.
+    var askSoulseek by rememberSaveable { mutableStateOf(false) }
     // The first launch asks for the user's taste before anything else.
     if (recs.needsPoll) {
         ArtistPollScreen(
             graph.recs,
-            onFinish = { graph.recs.finishPoll(liked) },
+            onFinish = {
+                askSoulseek =
+                    graph.settings
+                        .load()
+                        .soulseekLogin
+                        .isBlank()
+                graph.recs.finishPoll(liked)
+            },
+            modifier = screen.safeDrawingPadding(),
+        )
+    } else if (askSoulseek) {
+        SoulseekLoginScreen(
+            graph.settings,
+            graph.loginSoulseek,
+            onFinish = { askSoulseek = false },
             modifier = screen.safeDrawingPadding(),
         )
     } else {
@@ -211,6 +227,7 @@ private fun ScreenContent(
             store = graph.settings,
             catalog = graph.catalog,
             onSave = { graph.engine.setSeeding(it.seeding) },
+            loginSoulseek = graph.loginSoulseek,
             cacheBytes = graph::cacheBytes,
             clearCache = graph::clearCache,
             onDebug = { onScreen(Screen.Debug) },
