@@ -190,7 +190,14 @@ class TvSender(
                 sceneAt = now
                 // Also the heartbeat: the TV answers it while the player is paused.
                 val scene = scene()
-                runCatching { socket.send(packet(encodeShow(TvShow(scene.title, scene.artist, scene.lines)), address)) }
+                runCatching {
+                    socket.send(
+                        packet(
+                            encodeShow(TvShow(scene.title, scene.artist, scene.lines.takeIf { scene.synced })),
+                            address,
+                        ),
+                    )
+                }
             }
             val chunk = queue.poll(POLL_MS, TimeUnit.MILLISECONDS) ?: continue
             if (due == 0L || System.nanoTime() - due > LATE_NS) due = System.nanoTime()
