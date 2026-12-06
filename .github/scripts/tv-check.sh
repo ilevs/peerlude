@@ -214,6 +214,10 @@ done
 adb logcat -d -s peerlude | grep "karaoke" | tail -6
 adb logcat -d -s peerlude | grep -q "karaoke: sound .* after the switch" || fail "Karaoke gave no sound on the TV in 4 minutes"
 metric tv_karaoke_tap_to_sound_s "$karaoke_pressed"
+# The first switch on a 32-bit device runs the model once in a process of its own (playback/KaraokeProbe.kt).
+probe_ms=$(adb logcat -d -s peerlude | grep -oE 'karaoke model: probe passed in [0-9]+' | grep -oE '[0-9]+$' | tail -1)
+[ -n "$probe_ms" ] || fail "Karaoke on the 32-bit TV skipped the probe in its own process"
+echo "METRIC tv_karaoke_probe_ms=$probe_ms" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 echo "METRIC tv_karaoke_rtf=$(adb logcat -d -s peerlude | grep -oE 'karaoke chunk: .* rtf [0-9.]+' | grep -oE '[0-9.]+$' |
   sort -n | awk '{ a[NR] = $1 } END { if (NR) print a[int((NR + 1) / 2)]; else print "none" }')" |
   tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

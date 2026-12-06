@@ -158,6 +158,8 @@
   <string name="karaoke_turned_off">караоке выключено</string>
   <string name="karaoke_download_broken">модель скачалась с ошибкой, попробуйте ещё раз</string>
   <string name="karaoke_not_saved">модель не сохранилась</string>
+  <string name="karaoke_crashes">на этом устройстве модель караоке падает (%1$s)</string>
+  <string name="karaoke_probe_slow">проверка модели не закончилась за %1$d с</string>
   <string name="karaoke_sample_rate">караоке не работает с частотой %1$d Гц</string>
   <string name="lyrics_unsynced">Текст другого издания, без синхронизации</string>
   <string name="album_not_on_trackers">Альбом «%1$s» не найден на трекерах (%2$s)</string>
