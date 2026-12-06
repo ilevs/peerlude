@@ -12,7 +12,7 @@ cert() { "$bt/apksigner" verify --print-certs "$1" | grep -m1 'certificate SHA-2
 old_version="${tag#v}"
 for apk in "$@"; do
   # peerlude-<version>[-<abi>].apk: the same ABI suffix in the last release.
-  suffix="$(basename "$apk" | sed -E 's/^peerlude-[0-9.]+//')"
+  suffix="$(basename "$apk" | sed -E 's/^peerlude-[0-9.]*[0-9]//')"
   old="$RUNNER_TEMP/peerlude-$old_version$suffix"
   curl -sSfL -o "$old" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/peerlude-$old_version$suffix"
   "$bt/apksigner" verify "$apk" || { echo "::error::$apk has a broken signature"; exit 1; }
