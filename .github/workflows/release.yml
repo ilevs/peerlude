@@ -75,6 +75,8 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             cp "$out/app-${abi}-release.apk" "peerlude-${VERSION_NAME}-${abi}.apk"
           done
+          last="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          bash .github/scripts/upgrade-check.sh "$last" peerlude-*.apk
           git push origin "v${VERSION_NAME}"
           gh release create "v${VERSION_NAME}" peerlude-*.apk \
             --verify-tag \
