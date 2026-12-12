@@ -25,17 +25,23 @@ internal fun newReleases(
     heard: List<Album>,
 ): List<Album> {
     val known = heard.map { it.key() }.toSet()
+    val ids = heard.map { it.id }.toSet()
     return releases
-        .filter { it.year >= since && it.key() !in known }
+        .filter { it.year >= since && it.key() !in known && it.id !in ids }
         .sortedByDescending { it.year }
+        .distinctBy { it.id }
         .distinctBy { it.key() }
 }
 
-/** The [albums] whose artists the user never [heard]: an album of theirs in the history or the likes. */
+/** The [albums] whose artists the user never [heard]: an album of theirs in the history or the likes, once each. */
 internal fun unheard(
     albums: List<Album>,
     heard: List<Album>,
 ): List<Album> {
     val known = heard.map { normalize(it.artist) }.toSet()
-    return albums.filter { normalize(it.artist) !in known }
+    val ids = heard.map { it.id }.toSet()
+    return albums
+        .filter { normalize(it.artist) !in known && it.id !in ids }
+        .distinctBy { it.id }
+        .distinctBy { it.key() }
 }

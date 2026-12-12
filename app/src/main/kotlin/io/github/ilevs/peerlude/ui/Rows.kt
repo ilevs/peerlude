@@ -73,8 +73,9 @@ internal fun LazyListScope.albumItems(
     onLike: (Album) -> Unit,
     columns: Int = 1,
 ) {
+    val distinct = albums.distinctBy { it.id }
     if (columns > 1) {
-        items(albums.chunked(columns), key = { "row/${it.first().id}" }) { row ->
+        items(distinct.chunked(columns), key = { "row/${it.first().id}" }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                 row.forEach { album -> AlbumTile(album, onClick = { onAlbum(album) }, modifier = Modifier.weight(1f)) }
                 // The last row's covers keep the size of the others.
@@ -83,7 +84,7 @@ internal fun LazyListScope.albumItems(
         }
         return
     }
-    items(albums, key = { it.id }) { album ->
+    items(distinct, key = { it.id }) { album ->
         TwoLineRow(
             title = album.title,
             details = album.details,
