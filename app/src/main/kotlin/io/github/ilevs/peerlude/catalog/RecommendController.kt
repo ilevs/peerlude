@@ -156,7 +156,8 @@ class RecommendController(
                         }
                     }.awaitAll()
             val since = LocalDate.now().minusDays(NEW_FOR_DAYS).toString()
-            newReleases(answers.take(newOf.size).flatten(), since, emptyList()) to answers.drop(newOf.size).flatten()
+            val fresh = newReleases(answers.take(newOf.size).flatten(), since, emptyList())
+            fresh to unheard(answers.drop(newOf.size).flatten(), emptyList())
         }
 
     /** Fills the poll with the chart's artists, the favorites first, when it has none yet. */

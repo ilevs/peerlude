@@ -74,15 +74,17 @@ class RecommendationsTest {
         val newer = Album("deezer:3", "Лето", "ДДТ", "2026-11-20")
         // Heard under another catalog's id and spelling.
         val heard = listOf(Album("mb-9", "ЛЕТО", "ддт", "2026"))
-        assertEquals(listOf(newer, fresh), newReleases(listOf(old, fresh, newer), "2025-11-30", emptyList()))
+        val all = listOf(old, fresh, fresh.copy(artist = "Цой"), newer)
+        assertEquals(listOf(newer, fresh), newReleases(all, "2025-11-30", emptyList()))
         assertEquals(listOf(fresh), newReleases(listOf(old, fresh, newer, fresh), "2025-11-30", heard))
     }
 
     @Test
-    fun unheardLeavesOutArtistsInTheHistory() {
+    fun unheardLeavesOutArtistsInTheHistoryAndDuplicates() {
         val a = Album("deezer:1", "Blood", "Кино", "")
         val b = Album("deezer:2", "Animals", "Pink Floyd", "")
-        assertEquals(listOf(b), unheard(listOf(a, b), listOf(Album("mb", "Другое", "кино", "1990"))))
+        val shared = b.copy(artist = "Roger Waters")
+        assertEquals(listOf(b), unheard(listOf(a, b, shared), listOf(Album("mb", "Другое", "кино", "1990"))))
     }
 
     private companion object {

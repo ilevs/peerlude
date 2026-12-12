@@ -207,7 +207,7 @@ internal fun mergeAlbums(catalogs: List<List<Album>>): List<Album> =
         .map { same ->
             val years = same.map { it.year }.filter(String::isNotEmpty)
             same[0].copy(year = years.minOrNull().orEmpty())
-        }
+        }.distinctBy { it.id }
 
 internal fun parseDeezerAlbums(
     json: String,

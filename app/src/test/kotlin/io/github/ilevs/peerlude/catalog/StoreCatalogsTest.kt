@@ -60,6 +60,9 @@ class StoreCatalogsTest {
         val reissue = dated.copy(id = "itunes:8", year = "2011")
         val merged = mergeAlbums(listOf(listOf(undated), listOf(reissue), listOf(dated)))
         assertEquals(listOf(undated.copy(year = "1973")), merged)
+        // A compilation or collab album kept under a track's artist shares its store id with the album search's row.
+        val byTrack = Album("deezer:6", "The Dark Side of the Moon", "Clare Torry", "")
+        assertEquals(listOf(undated), mergeAlbums(listOf(listOf(undated), listOf(byTrack))))
     }
 
     @Test
