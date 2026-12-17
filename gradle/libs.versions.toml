@@ -8,7 +8,7 @@ composeRulesDetekt = "0.4.22"
 coreKtx = "1.15.0"
 lifecycle = "2.8.7"
 activityCompose = "1.9.3"
-composeBom = "2024.12.01"
+composeBom = "2026.12.00"
 junit = "4.13.2"
 # 2.1.0-39 native libs need aligned_alloc/getentropy (API 28+) and crash on Android 8.1 head units
 libtorrent4j = "2.1.0-38"
