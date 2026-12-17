@@ -1,6 +1,6 @@
 [versions]
 agp = "8.10.1"
-kotlin = "2.0.21"
+kotlin = "2.5.0"
 detekt = "1.23.8"
 ktlintGradle = "12.1.2"
 ktlint = "1.5.0"
